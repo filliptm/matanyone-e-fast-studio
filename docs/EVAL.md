@@ -2,7 +2,7 @@
 
 This document shows the way to reproduce the quantitative results in our paper on two synthetic benchmarks ([YouTubeMatte](https://github.com/pq-yang/MatAnyone/tree/main?tab=readme-ov-file#youtubematte-dataset) and [VideoMatte](https://github.com/PeterL1n/RobustVideoMatting/blob/master/documentation/training.md#evaluation)) and one real benchmark ([CRGNN](https://github.com/TiantianWang/VideoMatting-CRGNN)). *If the link for CRGNN expires, we save a local copy for research purposes [here](https://drive.google.com/drive/folders/1OGIOcPwCekp26F2crQ8sx370crJSOtKN?usp=drive_link).*
 
-The batch inference scripts run the eager model (`--no_compile`), so no `torch.compile` warm-up is needed for every video. Remove `--no_compile` in the scripts to evaluate the compiled model (C.).
+The batch inference scripts disable `torch.compile` via `--no_compile` to avoid compilation overhead for each video. To use the default inference configuration of MatAnyone-E, remove `--no_compile` from the scripts.
 
 ## YouTubeMatte
 
