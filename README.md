@@ -2,9 +2,23 @@
 
 **20.2x faster lossless 1080p video matting & 42.5x less VRAM** for [MatAnyone-E](https://github.com/Shuyun-Wang/MatAnyone-E) — powered by native Triton/Inductor `torch.compile`, FP16 NHWC, a persistent GPU worker thread, async dual `h264_nvenc`, and a custom FastAPI + HTML5 Canvas Studio UI with 49 ms SAM2.1 click-masking.
 
-![MatAnyone-E Fast Studio Benchmarks](assets/benchmark_hero.png)
+![MatAnyone-E Live 1080p Matting Demo](assets/matting_demo.gif)
 
-## Headline Numbers
+*Live 1920x1088 output from our default **P2B Lossless** pipeline (**40.8 model FPS**, **1.17 GB peak VRAM**, **3.54 s** total for 96 frames).*
+
+---
+
+## Visual Quality & Hair / Edge Detail
+
+Optimizing for 20.2x speedup and 42.5x lower VRAM introduces **zero visible degradation** on fast motion blur or fine backlit hair strands (74.5–89.1 dB PSNR against the original FP32 baseline):
+
+![Visual Quality & Hair/Edge Detail Comparison](assets/quality_comparison.png)
+
+---
+
+## Benchmarks
+
+![MatAnyone-E Fast Studio Benchmarks](assets/benchmark_hero.png)
 
 Measured on `inputs/video/test-sample2.mp4` (**96 frames @ 1920x1088**) on an **NVIDIA RTX PRO 6000 Blackwell Max-Q (96 GB, SM120)** with Python 3.12, PyTorch `2.11+cu128`, and `triton-windows 3.9.0`. The model itself is tiny: **31.36M parameters (59.8 MB in FP16)**.
 
