@@ -1,0 +1,34 @@
+# Python / virtualenv
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.cache/
+
+# Model weights & checkpoints
+pretrained_models/
+*.pth
+*.pt
+*.safetensors
+*.ckpt
+*.onnx
+*.engine
+
+# Generated media, uploads, outputs & scratch
+uploads/
+outputs/
+results/
+*.mp4
+*.webm
+*.mov
+*.mkv
+*.avi
+*.bak
+*.bak*
+*.log
+.DS_Store
+Thumbs.db
+app.py

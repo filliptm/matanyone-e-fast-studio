@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MatAnyone-E Studio</title>
+  <style>
+    :root {
+      --bg: #08090d;
+      --panel: #11131a;
+      --panel-2: #171a24;
+      --line: rgba(255, 255, 255, 0.08);
+      --text: #eef1f7;
+      --muted: #8b93a7;
+      --accent: #10e88a;
+      --accent-dim: rgba(16, 232, 138, 0.14);
+      --danger: #ff4d6d;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at 18% 0%, rgba(16,232,138,0.08), transparent 42%), var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 24px; border-bottom: 1px solid var(--line);
+      background: rgba(10, 12, 18, 0.85); backdrop-filter: blur(12px);
+      position: sticky; top: 0; z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: linear-gradient(135deg, #10e88a, #0ea5e9);
+      display: grid; place-items: center; font-weight: 800; color: #05110c; font-size: 14px;
+    }
+    .brand h1 { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; }
+    .brand small { color: var(--muted); font-size: 12px; display: block; }
+    .hud { display: flex; align-items: center; gap: 10px; font-size: 12px; }
+    .pill {
+      padding: 6px 12px; border-radius: 999px; background: var(--panel);
+      border: 1px solid var(--line); color: var(--muted); display: flex; align-items: center; gap: 8px;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+    button {
+      font: inherit; cursor: pointer; border: 1px solid var(--line);
+      background: var(--panel-2); color: var(--text); border-radius: 10px;
+      padding: 8px 14px; font-size: 13px; font-weight: 500; transition: all 0.15s ease;
+    }
+    button:hover:not(:disabled) { border-color: rgba(255,255,255,0.22); background: #1e2230; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.primary {
+      background: linear-gradient(135deg, #10e88a, #06b6d4);
+      color: #04130c; border: none; font-weight: 700;
+    }
+    button.primary:hover:not(:disabled) { filter: brightness(1.08); }
+    button.active { border-color: var(--accent); background: var(--accent-dim); color: var(--accent); }
+    button.danger-active { border-color: var(--danger); background: rgba(255,77,109,0.14); color: var(--danger); }
+
+    main {
+      max-width: 1480px; width: 100%; margin: 0 auto; padding: 20px 24px 40px;
+      display: grid; grid-template-columns: 1.45fr 0.85fr; gap: 20px; flex: 1;
+    }
+    @media (max-width: 1024px) { main { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--panel); border: 1px solid var(--line);
+      border-radius: var(--radius); padding: 18px; display: flex; flex-direction: column; gap: 14px;
+    }
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .card-title { font-size: 14px; font-weight: 600; color: var(--text); }
+    .card-sub { font-size: 12px; color: var(--muted); }
+
+    .dropzone {
+      border: 1.5px dashed rgba(255,255,255,0.18); border-radius: 12px;
+      padding: 36px 20px; text-align: center; transition: all 0.15s ease;
+      background: rgba(255,255,255,0.015);
+    }
+    .dropzone.drag { border-color: var(--accent); background: var(--accent-dim); }
+    .dropzone p { color: var(--muted); font-size: 13px; margin: 8px 0 16px; }
+    .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .canvas-wrap {
+      position: relative; width: 100%; border-radius: 12px; overflow: hidden;
+      background: #050608; border: 1px solid var(--line); display: none;
+      user-select: none;
+    }
+    .canvas-wrap.visible { display: block; }
+    #maskCanvas { width: 100%; height: auto; display: block; cursor: crosshair; }
+    .canvas-hint {
+      position: absolute; bottom: 10px; left: 10px; font-size: 11px;
+      background: rgba(8,10,16,0.78); backdrop-filter: blur(6px);
+      padding: 5px 10px; border-radius: 8px; border: 1px solid var(--line); color: #cdd5e6;
+    }
+
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; }
+    .field label strong { color: var(--text); font-weight: 600; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    select {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
+      border-radius: 10px; padding: 8px 10px; font-size: 13px;
+    }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+    .progress-wrap {
+      background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .bar-track { height: 7px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; }
+    .bar-fill {
+      height: 100%; width: 0%; background: linear-gradient(90deg, #10e88a, #06b6d4);
+      transition: width 0.2s ease;
+    }
+    .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .stat {
+      background: rgba(255,255,255,0.03); border: 1px solid var(--line);
+      border-radius: 10px; padding: 8px 10px;
+    }
+    .stat small { display: block; font-size: 11px; color: var(--muted); }
+    .stat strong { font-size: 15px; font-weight: 700; }
+
+    .output-deck { grid-column: 1 / -1; display: none; }
+    .output-deck.visible { display: flex; }
+    .viewer-box {
+      border-radius: 12px; overflow: hidden; border: 1px solid var(--line);
+      background: #06070a; display: grid; place-items: center; min-height: 360px;
+    }
+    .viewer-box.checker {
+      background-image:
+        linear-gradient(45deg, #1c202c 25%, transparent 25%),
+        linear-gradient(-45deg, #1c202c 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #1c202c 75%),
+        linear-gradient(-45deg, transparent 75%, #1c202c 75%);
+      background-size: 24px 24px;
+      background-position: 0 0, 0 12px, 12px -12px, -12px 0;
+      background-color: #11141d;
+    }
+    .viewer-box video { max-width: 100%; max-height: 62vh; display: block; }
+    .dl-bar { display: flex; gap: 10px; flex-wrap: wrap; }
+    .dl-btn {
+      text-decoration: none; color: var(--text); background: var(--panel-2);
+      border: 1px solid var(--line); border-radius: 10px; padding: 9px 14px;
+      font-size: 13px; font-weight: 500;
+    }
+    .dl-btn:hover { border-color: var(--accent); color: var(--accent); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">ME</div>
+      <div>
+        <h1>MatAnyone-E Studio</h1>
+        <small>Sparse Memory Video Matting + Interactive SAM2 · NTU S-Lab 1.0 (Personal)</small>
+      </div>
+    </div>
+    <div class="hud">
+      <div class="pill"><span class="dot"></span><span id="gpuText">Connecting...</span></div>
+      <button id="unloadBtn" title="Free GPU memory">Unload VRAM</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">1. First-Frame Subject Masking (SAM2)</div>
+          <div class="card-sub" id="videoMeta">Upload a clip or load the bundled 1080p sample to start.</div>
+        </div>
+        <div class="row">
+          <button id="posBtn" class="active">+ Include</button>
+          <button id="negBtn">- Exclude</button>
+          <button id="undoBtn" disabled>Undo</button>
+          <button id="clearBtn" disabled>Clear</button>
+          <button id="changeVidBtn" style="display:none">New Video</button>
+        </div>
+      </div>
+
+      <div class="dropzone" id="dropzone">
+        <div style="font-size:15px;font-weight:600">Drop a video here (.mp4, .mov, .webm)</div>
+        <p>Frames stream directly to GPU with hardware NVENC encoding — zero Gradio overhead.</p>
+        <div class="row" style="justify-content:center">
+          <button class="primary" id="pickBtn">Choose Video</button>
+          <button id="sampleBtn">Load 1080p Sample</button>
+        </div>
+        <input type="file" id="fileInput" accept="video/*" hidden />
+      </div>
+
+      <div class="canvas-wrap" id="canvasWrap">
+        <canvas id="maskCanvas"></canvas>
+        <div class="canvas-hint" id="canvasHint">Left-click: include subject (+) · Right-click: exclude background (-)</div>
+      </div>
+    </section>
+
+    <aside class="card">
+      <div>
+        <div class="card-title">2. MatAnyone-E Controls</div>
+        <div class="card-sub">GPU-composited alpha, green-screen, and transparent RGBA export.</div>
+      </div>
+
+      <div class="field">
+        <label><span>Speed / Quality Profile</span><strong id="profLbl">Lossless (41 FPS)</strong></label>
+        <select id="profile">
+          <option value="lossless" selected>Max Quality (Lossless · ~41 FPS · 1.2 GB VRAM)</option>
+          <option value="turbo">Turbo 1080p (~44 FPS · 44.5 dB)</option>
+          <option value="ultra720">Ultra Fast 720p (~58 FPS · 0.5 GB VRAM)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label><span>Triton / Inductor Compile</span><strong id="compLbl">ON (NHWC)</strong></label>
+        <select id="useCompile">
+          <option value="1" selected>Compiled (Fastest · ~60s 1st-run cache)</option>
+          <option value="0">Eager (Instant start · ~28 FPS)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label><span>Working Resolution</span><strong id="resLbl">Native</strong></label>
+        <select id="maxSize">
+          <option value="0" selected>Native (Full Resolution)</option>
+          <option value="1080">Cap Short Side @ 1080p</option>
+          <option value="720">Cap Short Side @ 720p (Fastest)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label><span>On-Demand RGBA Export Format</span></label>
+        <select id="rgbaFmt">
+          <option value="webm" selected>WebM VP9 + Alpha (Browser Checkerboard)</option>
+          <option value="prores">MOV ProRes 4444 + Alpha (DaVinci / Premiere)</option>
+        </select>
+      </div>
+
+      <div class="grid2">
+        <div class="field">
+          <label><span>Warmup Steps</span><strong id="warmVal">10</strong></label>
+          <input type="range" id="warmup" min="1" max="20" value="10" />
+        </div>
+        <div class="field">
+          <label><span>NVENC Hardware Encode</span><strong id="nvencVal">ON</strong></label>
+          <select id="useNvenc">
+            <option value="1" selected>Blackwell NVENC (Fast)</option>
+            <option value="0">CPU libx264</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="field">
+          <label><span>Mask Erode</span><strong id="erodeVal">10</strong></label>
+          <input type="range" id="erode" min="0" max="25" value="10" />
+        </div>
+        <div class="field">
+          <label><span>Mask Dilate</span><strong id="dilateVal">10</strong></label>
+          <input type="range" id="dilate" min="0" max="25" value="10" />
+        </div>
+      </div>
+
+      <button class="primary" id="runBtn" disabled style="padding:12px 16px;font-size:14px">
+        Run MatAnyone-E
+      </button>
+
+      <div class="progress-wrap">
+        <div style="display:flex;justify-content:space-between;font-size:12px">
+          <span id="statusText">Waiting for video...</span>
+          <span id="pctText" style="color:var(--muted)">0%</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill" id="barFill"></div></div>
+        <div class="stat-grid">
+          <div class="stat"><small>Speed</small><strong id="fpsStat">—</strong></div>
+          <div class="stat"><small>Latency</small><strong id="msStat">—</strong></div>
+          <div class="stat"><small>Peak VRAM</small><strong id="vramStat">—</strong></div>
+        </div>
+      </div>
+    </aside>
+
+    <section class="card output-deck" id="outputDeck">
+      <div class="card-head">
+        <div>
+          <div class="card-title">3. Rendered Outputs</div>
+          <div class="card-sub" id="outMeta">Switch views to inspect edge quality and transparency.</div>
+        </div>
+        <div class="row" id="viewTabs">
+          <button class="active" data-view="green">Green-Screen</button>
+          <button data-view="alpha">Alpha Matte</button>
+          <button data-view="rgba">RGBA Checkerboard</button>
+          <button data-view="source">Original</button>
+        </div>
+      </div>
+      <div class="viewer-box" id="viewerBox">
+        <video id="outVideo" controls loop playsinline></video>
+      </div>
+      <div class="dl-bar" id="dlBar"></div>
+    </section>
+  </main>
+
+  <script>
+    const state = {
+      session: null,
+      points: [],
+      mode: 1, // 1 = positive, 0 = negative
+      baseImg: null,
+      overlayImg: null,
+      outputs: null,
+      currentView: "green",
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const canvas = $("maskCanvas");
+    const ctx = canvas.getContext("2d");
+
+    async function refreshStatus() {
+      try {
+        const r = await fetch("/api/status");
+        const s = await r.json();
+        $("gpuText").textContent = `${s.gpu.replace("NVIDIA ", "").replace(" Workstation Edition", "")} · ${s.vram_allocated_gb} / ${s.vram_total_gb} GB`;
+      } catch {
+        $("gpuText").textContent = "Offline";
+      }
+    }
+    refreshStatus();
+    setInterval(refreshStatus, 5000);
+
+    $("unloadBtn").onclick = async () => {
+      $("unloadBtn").disabled = true;
+      await fetch("/api/unload", { method: "POST" });
+      await refreshStatus();
+      $("unloadBtn").disabled = false;
+    };
+
+    $("warmup").oninput = (e) => ($("warmVal").textContent = e.target.value);
+    $("erode").oninput = (e) => ($("erodeVal").textContent = e.target.value);
+    $("dilate").oninput = (e) => ($("dilateVal").textContent = e.target.value);
+    $("useNvenc").onchange = (e) => ($("nvencVal").textContent = e.target.value === "1" ? "ON" : "CPU");
+    $("maxSize").onchange = (e) => ($("resLbl").textContent = e.target.value === "0" ? "Native" : e.target.value + "p");
+    $("useCompile").onchange = (e) => ($("compLbl").textContent = e.target.value === "1" ? "ON (NHWC)" : "Eager");
+    $("profile").onchange = (e) => {
+      const map = { lossless: "Lossless (41 FPS)", turbo: "Turbo 1080p (44 FPS)", ultra720: "Ultra 720p (58 FPS)" };
+      $("profLbl").textContent = map[e.target.value] || e.target.value;
+    };
+
+    $("posBtn").onclick = () => { state.mode = 1; $("posBtn").className = "active"; $("negBtn").className = ""; };
+    $("negBtn").onclick = () => { state.mode = 0; $("negBtn").className = "danger-active"; $("posBtn").className = ""; };
+
+    function renderCanvas() {
+      if (!state.baseImg) return;
+      canvas.width = state.baseImg.naturalWidth;
+      canvas.height = state.baseImg.naturalHeight;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(state.baseImg, 0, 0);
+      if (state.overlayImg) ctx.drawImage(state.overlayImg, 0, 0);
+      const r = Math.max(6, Math.min(canvas.width, canvas.height) * 0.012);
+      for (const p of state.points) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r + 2.5, 0, Math.PI * 2);
+        ctx.fillStyle = "#ffffff";
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+        ctx.fillStyle = p.label === 1 ? "#10e88a" : "#ff4d6d";
+        ctx.fill();
+      }
+    }
+
+    async function loadSession(meta) {
+      state.session = meta;
+      state.points = [];
+      state.overlayImg = null;
+      state.outputs = null;
+      $("outputDeck").classList.remove("visible");
+      $("videoMeta").textContent = `${meta.name} · ${meta.width}×${meta.height} · ${meta.frames} frames @ ${meta.fps} fps (${meta.duration}s)`;
+      $("dropzone").style.display = "none";
+      $("canvasWrap").classList.add("visible");
+      $("changeVidBtn").style.display = "inline-block";
+      $("undoBtn").disabled = true;
+      $("clearBtn").disabled = true;
+      $("runBtn").disabled = true;
+      $("statusText").textContent = "Click on the subject on frame 1 to create a SAM2 mask.";
+      $("pctText").textContent = "0%";
+      $("barFill").style.width = "0%";
+
+      const img = new Image();
+      img.onload = () => { state.baseImg = img; renderCanvas(); };
+      img.src = meta.frame0_url;
+    }
+
+    $("changeVidBtn").onclick = () => {
+      $("dropzone").style.display = "block";
+      $("canvasWrap").classList.remove("visible");
+      $("changeVidBtn").style.display = "none";
+    };
+
+    $("pickBtn").onclick = () => $("fileInput").click();
+    $("fileInput").onchange = async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      await uploadFile(f);
+    };
+
+    const dz = $("dropzone");
+    dz.ondragover = (e) => { e.preventDefault(); dz.classList.add("drag"); };
+    dz.ondragleave = () => dz.classList.remove("drag");
+    dz.ondrop = async (e) => {
+      e.preventDefault(); dz.classList.remove("drag");
+      if (e.dataTransfer.files[0]) await uploadFile(e.dataTransfer.files[0]);
+    };
+
+    async function uploadFile(file) {
+      $("statusText").textContent = `Uploading ${file.name}...`;
+      const fd = new FormData();
+      fd.append("file", file);
+      const r = await fetch("/api/upload", { method: "POST", body: fd });
+      if (!r.ok) { $("statusText").textContent = "Upload failed."; return; }
+      await loadSession(await r.json());
+    }
+
+    $("sampleBtn").onclick = async () => {
+      $("statusText").textContent = "Loading 1080p sample...";
+      const r = await fetch("/api/sample", { method: "POST" });
+      if (r.ok) await loadSession(await r.json());
+    };
+
+    async function updateMask() {
+      if (!state.session) return;
+      $("undoBtn").disabled = state.points.length === 0;
+      $("clearBtn").disabled = state.points.length === 0;
+      if (state.points.length === 0) {
+        state.overlayImg = null;
+        $("runBtn").disabled = true;
+        renderCanvas();
+        $("statusText").textContent = "Cleared points. Click on the subject to mask.";
+        return;
+      }
+      $("statusText").textContent = "Running SAM2 mask...";
+      const r = await fetch("/api/mask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ session_id: state.session.session_id, points: state.points }),
+      });
+      const data = await r.json();
+      if (data.has_mask) {
+        const ov = new Image();
+        ov.onload = () => { state.overlayImg = ov; renderCanvas(); };
+        ov.src = data.overlay_url;
+        $("runBtn").disabled = false;
+        $("statusText").textContent = `SAM2 mask ready (${state.points.length} pt · ${data.ms} ms · ${data.fg_pct}% area)`;
+        refreshStatus();
+      }
+    }
+
+    function addCanvasPoint(e, label) {
+      if (!state.baseImg) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = (e.clientX - rect.left) * (canvas.width / rect.width);
+      const y = (e.clientY - rect.top) * (canvas.height / rect.height);
+      state.points.push({ x, y, label });
+      renderCanvas();
+      updateMask();
+    }
+
+    canvas.addEventListener("click", (e) => addCanvasPoint(e, state.mode));
+    canvas.addEventListener("contextmenu", (e) => { e.preventDefault(); addCanvasPoint(e, 0); });
+    $("undoBtn").onclick = () => { state.points.pop(); renderCanvas(); updateMask(); };
+    $("clearBtn").onclick = () => { state.points = []; renderCanvas(); updateMask(); };
+
+    function showView(view) {
+      if (!state.outputs || !state.session) return;
+      state.currentView = view;
+      document.querySelectorAll("#viewTabs button").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
+      const box = $("viewerBox");
+      const vid = $("outVideo");
+      const curTime = vid.currentTime || 0;
+      box.classList.toggle("checker", view === "rgba");
+      const map = {
+        green: state.outputs.green_url,
+        alpha: state.outputs.alpha_url,
+        rgba: state.outputs.rgba_playable ? state.outputs.rgba_url : state.outputs.green_url,
+        source: state.session.video_url,
+      };
+      vid.src = map[view];
+      vid.onloadedmetadata = () => { vid.currentTime = Math.min(curTime, vid.duration || 0); vid.play().catch(() => {}); };
+    }
+
+    document.querySelectorAll("#viewTabs button").forEach((b) => {
+      b.onclick = () => showView(b.dataset.view);
+    });
+
+    $("runBtn").onclick = async () => {
+      if (!state.session) return;
+      $("runBtn").disabled = true;
+      $("statusText").textContent = "Starting MatAnyone-E...";
+      $("barFill").style.width = "3%";
+
+      const r = await fetch("/api/matte", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          session_id: state.session.session_id,
+          profile: $("profile").value,
+          use_compile: $("useCompile").value === "1",
+          max_size: Number($("maxSize").value),
+          n_warmup: Number($("warmup").value),
+          r_erode: Number($("erode").value),
+          r_dilate: Number($("dilate").value),
+          use_nvenc: $("useNvenc").value === "1",
+        }),
+      });
+      if (!r.ok) {
+        const err = await r.json();
+        $("statusText").textContent = err.detail || "Failed to start matting";
+        $("runBtn").disabled = false;
+        return;
+      }
+      const job = await r.json();
+      const es = new EventSource(`/api/jobs/${job.job_id}/events`);
+      es.onmessage = (ev) => {
+        const d = JSON.parse(ev.data);
+        $("statusText").textContent = d.message || d.stage;
+        const pct = Math.round((d.progress || 0) * 100);
+        $("pctText").textContent = `${pct}%`;
+        $("barFill").style.width = `${pct}%`;
+        if (d.live_fps) $("fpsStat").textContent = `${d.live_fps} FPS`;
+        if (d.ms_per_frame) $("msStat").textContent = `${d.ms_per_frame} ms`;
+        if (d.status === "complete") {
+          es.close();
+          $("runBtn").disabled = false;
+          const m = d.metrics;
+          $("fpsStat").textContent = `${m.fps} FPS`;
+          $("msStat").textContent = `${m.median_ms} ms`;
+          $("vramStat").textContent = `${m.peak_vram_gb} GB`;
+          state.outputs = d.outputs;
+          $("outMeta").textContent = `${m.frames} frames @ ${m.width}×${m.height} · ${m.wall_s}s E2E (${m.e2e_fps} E2E FPS) · ${m.fps} model FPS (${m.median_ms} ms/f) · ${m.peak_vram_gb} GB VRAM`;
+          $("dlBar").innerHTML = `
+            <a class="dl-btn" href="${d.outputs.alpha_url}" download="${d.outputs.alpha_name}">Download Alpha Matte (.mp4)</a>
+            <a class="dl-btn" href="${d.outputs.green_url}" download="${d.outputs.green_name}">Download Green-Screen (.mp4)</a>
+            <button id="exportRgbaBtn" class="primary">Export Transparent RGBA (${$("rgbaFmt").value.toUpperCase()})</button>
+          `;
+          $("exportRgbaBtn").onclick = async () => {
+            const btn = $("exportRgbaBtn");
+            btn.disabled = true;
+            btn.textContent = "Encoding RGBA...";
+            const er = await fetch("/api/export_rgba", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ session_id: state.session.session_id, rgba_format: $("rgbaFmt").value }),
+            });
+            const ed = await er.json();
+            if (ed.ok) {
+              state.outputs.rgba_url = ed.rgba_url;
+              state.outputs.rgba_playable = ed.rgba_playable;
+              btn.outerHTML = `<a class="dl-btn" href="${ed.rgba_url}" download="${ed.rgba_name}">Download RGBA Foreground (${ed.rgba_name.split('.').pop()} · ${ed.elapsed_s}s)</a>`;
+              if (ed.rgba_playable) showView("rgba");
+            } else {
+              btn.disabled = false;
+              btn.textContent = "Retry RGBA Export";
+            }
+          };
+          $("outputDeck").classList.add("visible");
+          showView("green");
+          refreshStatus();
+        } else if (d.status === "failed") {
+          es.close();
+          $("runBtn").disabled = false;
+          $("statusText").textContent = d.error || "Matting failed";
+        }
+      };
+    };
+  </script>
+</body>
+</html>

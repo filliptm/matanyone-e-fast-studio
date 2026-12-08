@@ -1,0 +1,22 @@
+# Core inference & model dependencies
+# Install PyTorch with CUDA 12.8 first:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
+# On Windows, install Triton for native torch.compile Inductor support:
+#   pip install triton-windows>=3.3.0
+
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+python-multipart>=0.0.9
+pydantic>=2.7.0
+transformers>=4.49.0
+hydra-core>=1.3.2
+omegaconf>=2.3.0
+einops>=0.8.0
+opencv-python>=4.10.0
+pillow>=10.4.0
+numpy>=1.26.0
+scipy>=1.13.0
+imageio>=2.34.0
+imageio-ffmpeg>=0.5.1
+tqdm>=4.66.0
+requests>=2.32.0

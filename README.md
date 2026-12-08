@@ -1,159 +1,69 @@
-<div align="center">
-<div style="text-align: center;">
-    <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="./assets/matanyone_e_logo_dark.png">
-        <img src="./assets/matanyone_e_logo.png" alt="MatAnyone-E Logo" width="433">
-    </picture>
-    <h2>Sparse Memory Propagation for Efficient High-Resolution Video Matting</h2>
-</div>
+# MatAnyone-E Fast Studio
 
-<div>
-    <a href='https://shuyun-wang.github.io/' target='_blank'>Shuyun Wang</a><sup>1,2</sup>&emsp;
-    <a href='https://shangchenzhou.com/' target='_blank'>Shangchen Zhou</a><sup>2†</sup>&emsp;
-    <a href='https://pq-yang.github.io/' target='_blank'>Peiqing Yang</a><sup>2</sup>&emsp;
-    <a href='https://ykdai.github.io/' target='_blank'>Yuekun Dai</a><sup>2</sup>&emsp;
-    <a href='https://xinyu-au.github.io/' target='_blank'>Xin Yu</a><sup>3*</sup>&emsp;
-    <a href='https://www.mmlab-ntu.com/person/ccloy/' target='_blank'>Chen Change Loy</a><sup>2*</sup>
-</div>
-<div>
-    <sup>1</sup>The University of Queensland&emsp;
-    <sup>2</sup>S-Lab, Nanyang Technological University&emsp;
-    <sup>3</sup>University of Adelaide
-    <br>
-    <sup>†</sup>Project lead&emsp;<sup>*</sup>Corresponding authors
-</div>
+**20.2x faster lossless 1080p video matting & 42.5x less VRAM** for [MatAnyone-E](https://github.com/Shuyun-Wang/MatAnyone-E) — powered by native Triton/Inductor `torch.compile`, FP16 NHWC, a persistent GPU worker thread, async dual `h264_nvenc`, and a custom FastAPI + HTML5 Canvas Studio UI with 49 ms SAM2.1 click-masking.
 
-<h4>
-    <a href="https://shuyun-wang.github.io/projects/MatAnyone-E/" target='_blank'><img src="https://img.shields.io/badge/😈-Project%20Page-blue"></a>
-    <a href="https://arxiv.org/abs/2610.35724" target='_blank'><img src="https://img.shields.io/badge/arXiv-2610.35724-b31b1b.svg"></a>
-    <a href="https://shuyun-wang.github.io/projects/MatAnyone-E/#demo" target='_blank'><img src="https://img.shields.io/badge/Demo%20Video-%23FF0000.svg?logo=YouTube&logoColor=white"></a>
-    <img src="https://img.shields.io/badge/Demo-%F0%9F%A4%97%20Hugging%20Face%20(coming%20soon)-blue">
-    <img src="https://visitor-badge.laobi.icu/badge?page_id=Shuyun-Wang.MatAnyone-E&left_text=Visitors&left_color=%23555555&right_color=%233977dd">
-</h4>
+![MatAnyone-E Fast Studio Benchmarks](assets/benchmark_hero.png)
 
-<img width="100%" src="assets/teaser.webp" alt="4K speed race: MatAnyone 2 at 2.4 FPS vs MatAnyone-E at 33.9 FPS on one H200">
+## Headline Numbers
 
-<strong>MatAnyone-E</strong> achieves a <strong>14.1×</strong> speedup and a <strong>25.1×</strong> reduction in peak GPU memory usage over MatAnyone 2 at 4K. It can matte <strong>native 4K</strong> video at <strong>33.9 FPS</strong> on a single H200 GPU using only <strong>3.2 GB</strong> of GPU memory, while preserving fine details.
+Measured on `inputs/video/test-sample2.mp4` (**96 frames @ 1920x1088**) on an **NVIDIA RTX PRO 6000 Blackwell Max-Q (96 GB, SM120)** with Python 3.12, PyTorch `2.11+cu128`, and `triton-windows 3.9.0`. The model itself is tiny: **31.36M parameters (59.8 MB in FP16)**.
 
-:movie_camera: More results on the <a href="https://shuyun-wang.github.io/projects/MatAnyone-E/" target="_blank">project page</a>.
+| Configuration | Wall Time | E2E FPS | Model FPS | ms / frame | Peak VRAM | MAD x1e3 / PSNR | Notes |
+|---|---:|---:|---:|---:|---:|---:|---|
+| **Gradio Baseline** | 71.60 s | 1.3 | 23.3 | 42.9 | 49.74 GB | ref | Original FP16 + CPU encode |
+| **P0 Eager Sync NVENC** | 28.12 s | 3.4 | 30.3 | 33.03 | 49.74 GB | 0.00 / 99.0 dB | No WebM, sync pipe |
+| **P1 Async Dual NVENC** | 4.60 s | 20.9 | 28.0 | 35.69 | 1.67 GB | 0.00 / 99.0 dB | Threaded prefetch + GPU comp + async NVENC |
+| **P2B Lossless 1080p (Default)** | **3.54 s** *(3.64 s live)* | **27.1** | **40.8** | **24.48** | **1.17 GB** *(1.38 GB live)* | **0.16 / 54.98 dB** | **20.2x faster E2E, 42.5x less VRAM** |
+| **P3B Turbo 1080p** | **3.41 s** | **28.1** | **44.3–45.5** | **22.57** | **1.47 GB** | 0.51 / 44.54 dB | `mem_every=15`, `top_k=16`, `n_warmup=4` |
+| **P3C Ultra 720p** | **2.58 s** | **37.2** | **58.3** | **17.16** | **0.50 GB** | 1.16 / 38.33 dB | **27.8x faster E2E, 99.5x less VRAM** |
 
----
-</div>
+On-demand transparent **WebM VP9 Alpha** (`yuva420p`, `-auto-alt-ref 0`) or **ProRes 4444** export runs via `POST /api/export_rgba` in **1.83 s** on the 96-frame 1080p clip.
 
-## 📮 Update
-- [2026.12] Released inference code and checkpoints.
-- [2026.10] Launched the project page and repository.
+## Key Engineering Optimizations
 
-## 🏄🏻‍♀️ TODO
-- [x] Paper on arXiv
-- [x] Inference code and checkpoints
-- [ ] Hugging Face demo
-- [ ] ComfyUI custom node
+- **Native Triton/Inductor `torch.compile(mode="default")` on Windows**: Compiles 9 core submodules (`pixel_encoder`, `mask_decoder`, `mask_encoder`, `pix_feat_proj`, `key_proj`, `object_transformer`, `object_summarizer`, `pixel_fuser`, `temp_sparity`) with `channels_last` NHWC FP16.
+- **`_interpolate_area_as_avgpool`**: Replaces Inductor-unfriendly 4D `F.interpolate(..., mode="area")` downsampling with `avg_pool2d` / `adaptive_avg_pool2d` so graphs stay fused with zero graph breaks.
+- **Persistent GPU Worker Thread (Critical Fix)**: Spawning a new Python thread per HTTP job caused cuDNN/Inductor to re-benchmark and allocate ~50 GB VRAM (+20 s stall) on every run. Routing all matting jobs through a single persistent worker thread drops warm live runs to **3.64 s** and **1.38 GB VRAM**.
+- **Overlapped I/O & Async Dual `h264_nvenc`**: Threaded `cv2.VideoCapture` prefetch into pinned host memory (`non_blocking=True` H2D), GPU-side green-screen compositing, and an async writer thread feeding dual hardware `h264_nvenc` pipes simultaneously.
+- **Custom FastAPI + HTML5 Canvas Studio UI (`server.py`, `ui/index.html`)**: Replaces Gradio with drag-and-drop video upload, left-click (+)/right-click (-) **SAM2.1-hiera-small** first-frame masking (49 ms warm), live SSE progress/FPS telemetry, 3 speed profiles (`Lossless`, `Turbo`, `Ultra 720p`), checkerboard RGBA preview, and one-click VRAM unload.
 
-## 🔎 Overview
-![overview](assets/overview.jpg)
+## Quickstart
 
-MatAnyone-E builds upon MatAnyone 2 and improves efficiency through two key designs:
-- **Sparse Memory Propagation.** A low-resolution matching pass identifies uncertain query locations (*query pruning*) and their relevant memory locations (*memory pruning*). High-resolution matching is then performed only between the selected queries and retained memory locations.
-- **Lightweight decoder.** Designed based on stage-wise latency profiling and trained through feature distillation from the original decoder.
+Weights (`matanyone_e.pth`, ~120 MB, and `facebook/sam2.1-hiera-small`) download automatically on first launch.
 
-## 🔧 Installation
+```powershell
+git clone https://github.com/filliptm/matanyone-e-fast-studio.git
+cd matanyone-e-fast-studio
 
-### Conda
-1. Clone Repo
-```bash
-git clone https://github.com/Shuyun-Wang/MatAnyone-E
-cd MatAnyone-E
-```
-2. Create Conda Environment and Install Dependencies
-```bash
-# create new conda env
-conda create -n matanyone_e python=3.10 -y
-conda activate matanyone_e
-# install python dependencies
-pip install -e .
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+
+# 1. Install PyTorch (CUDA 12.8) + Triton for Windows
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
+pip install "triton-windows>=3.3.0"
+
+# 2. Install Studio & model dependencies
+pip install -r requirements.txt
+pip install -e . --no-deps
+
+# 3. Launch Studio UI on http://127.0.0.1:7865
+.\start_ui.ps1
 ```
 
-### uv
-You may also install via [uv](https://docs.astral.sh/uv/).
-```bash
-# create a new project and add matanyone_e
-uv init my-matting-project && cd my-matting-project
-uv add matanyone_e@git+https://github.com/Shuyun-Wang/MatAnyone-E.git
+To stop the background server on Windows:
+
+```powershell
+.\stop_ui.ps1
 ```
 
-## 🔥 Inference
+To reproduce the full 8-configuration benchmark suite (`results/speed_benchmarks.json`):
 
-### Download Model
-Download [matanyone_e.pth](https://github.com/Shuyun-Wang/MatAnyone-E/releases/download/v1.0.0/matanyone_e.pth) to the `pretrained_models` folder (pretrained model can also be automatically downloaded during the first inference).
-
-The directory structure will be arranged as:
-```
-pretrained_models
-   |- matanyone_e.pth
+```powershell
+.\.venv\Scripts\python.exe bench_speed.py
 ```
 
-### Quick Test
-We provide some examples in the [`inputs`](./inputs) folder. **For each run, we take a video and its first-frame segmentation mask as input.** The segmentation mask could be obtained from interactive segmentation models such as [SAM2 demo](https://huggingface.co/spaces/fffiloni/SAM2-Image-Predictor). For example, the directory structure can be arranged as:
-```
-inputs
-   |- video
-      |- test-sample1          # folder containing all frames
-      |- test-sample2.mp4      # .mp4, .mov, .avi
-   |- mask
-      |- test-sample1.png      # mask for target person(s)
-      |- test-sample2.png    
-```
-Run the following command to try it out:
-```shell
-# input format: video folder
-python inference_matanyone_e.py -i inputs/video/test-sample1 -m inputs/mask/test-sample1.png
+## Credits & License
 
-# input format: mp4
-python inference_matanyone_e.py -i inputs/video/test-sample2.mp4 -m inputs/mask/test-sample2.png
-```
-- The results will be saved in the `results` folder, including the foreground output video and the alpha output video.
-- If you want to save the results as per-frame images, you can set `--save_image`.
-- Use `--max-size` to limit the shorter side of the input video. By default, no resolution limit is applied.
+Built on top of **[Shuyun-Wang/MatAnyone-E](https://github.com/Shuyun-Wang/MatAnyone-E)** by Shuyun Wang, Shangchen Zhou, and Chen Change Loy (S-Lab, Nanyang Technological University).
 
-Or you may directly run via CLI command:
-```shell
-uv run matanyone_e -i inputs/video/test-sample2.mp4 -m inputs/mask/test-sample2.png
-```
-Run `matanyone_e --help` for a full list of options.
-
-## 📊 Evaluation
-Please refer to the [evaluation documentation](docs/EVAL.md) for details.
-
-## ⚡ Efficiency
-Inference speed (FPS) and peak GPU memory usage on a single NVIDIA H200 NVL GPU.
-
-| Resolution | MatAnyone 2 (FPS) | **MatAnyone-E (FPS)** | MatAnyone 2 (GB) | **MatAnyone-E (GB)** |
-|:--|--:|--:|--:|--:|
-| 1024×1024 | 51.9 | **131.2** | 1.64 | **0.52** |
-| 1920×1080 | 23.3 | **97.2** | 5.50 | **1.09** |
-| 2560×1440 | 10.1 | **62.2** | 16.23 | **1.74** |
-| 3840×2160 | 2.4 | **33.9** | 79.69 | **3.18** |
-
-MatAnyone-E achieves **97.2 FPS at 1080p** and **33.9 FPS at native 4K** on a single H200 GPU.
-
-## 📑 Citation
-If you find our repo useful for your research, please consider citing our paper:
-
-```bibtex
-@article{wang2026matanyone,
-  title={{MatAnyone-E}: Sparse Memory Propagation for Efficient High-Resolution Video Matting},
-  author={Wang, Shuyun and Zhou, Shangchen and Yang, Peiqing and Dai, Yuekun and Yu, Xin and Loy, Chen Change},
-  journal={arXiv preprint arXiv:2610.35724},
-  year={2026}
-}
-```
-
-## 📝 License
-This project is licensed under <a rel="license" href="./LICENSE">NTU S-Lab License 1.0</a>. Redistribution and use should follow this license.
-
-## 👏 Acknowledgement
-This project is built upon [MatAnyone 2](https://github.com/pq-yang/MatAnyone2) and [MatAnyone](https://github.com/pq-yang/MatAnyone). Thanks for their excellent work!
-
-## 📧 Contact
-If you have any questions, please feel free to contact us at `shuyun.wang@uq.edu.au`.
+> **License Notice:** This repository preserves the upstream **[S-Lab License 1.0](LICENSE)**, which permits redistribution and use for **non-commercial purposes only**. For commercial licensing inquiries, contact the original MatAnyone-E authors listed in `LICENSE`.
